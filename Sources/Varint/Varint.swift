@@ -23,4 +23,39 @@ public enum Varint: Sendable {
         } while v != 0
         return out
     }
+
+    /// Decode a ULEB128-encoded unsigned integer from the start of `bytes`.
+    /// Returns the decoded value and the number of bytes consumed.
+    ///
+    /// - Throws: ``VarintError/truncated`` if the input ends before a
+    ///   continuation-clear byte is found. ``VarintError/overflow`` if the
+    ///   encoding would exceed 64 bits (more than 10 bytes, or a 10th byte
+    ///   whose value bits don't fit in the remaining 1 bit of the result).
+    public static func decode(_ bytes: some Collection<UInt8>) throws(VarintError) -> (value: UInt64, bytesConsumed: Int) {
+        var result: UInt64 = 0
+        var shift: UInt64 = 0
+        var consumed = 0
+        for byte in bytes {
+            consumed += 1
+            // Bit width check: after consumed = 10 we have shift == 63 and only
+            // 1 more bit fits. Reject any value byte that would overflow.
+            if shift >= 64 {
+                throw .overflow
+            }
+            let chunk = UInt64(byte & 0x7F)
+            // Detect overflow on the 10th byte: the 7-bit chunk shifted left
+            // by 63 must not have any bits beyond bit 63 set. That means the
+            // chunk itself must be 0 or 1.
+            if shift == 63 && chunk > 1 {
+                throw .overflow
+            }
+            result |= chunk << shift
+            if byte & 0x80 == 0 {
+                return (result, consumed)
+            }
+            shift += 7
+        }
+        // Ran out of bytes with the continuation bit still set.
+        throw .truncated
+    }
 }
