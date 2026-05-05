@@ -79,4 +79,34 @@ public enum Varint: Sendable {
         }
         return out
     }
+
+    /// Decode an SLEB128-encoded signed integer from the start of `bytes`.
+    /// Returns the decoded value and the number of bytes consumed.
+    ///
+    /// - Throws: ``VarintError/truncated`` if the input ends before a
+    ///   continuation-clear byte. ``VarintError/overflow`` if the encoding
+    ///   exceeds 10 bytes (the maximum for `Int64`).
+    public static func decodeSignedLEB128(_ bytes: some Collection<UInt8>) throws(VarintError) -> (value: Int64, bytesConsumed: Int) {
+        var result: UInt64 = 0
+        var shift: UInt64 = 0
+        var consumed = 0
+        for byte in bytes {
+            consumed += 1
+            if consumed > 10 {
+                throw .overflow
+            }
+            let chunk = UInt64(byte & 0x7F)
+            result |= chunk << shift
+            shift += 7
+            if byte & 0x80 == 0 {
+                // Sign-extend: if the high bit of the final 7-bit chunk is 1
+                // and we didn't fill all 64 bits, replicate the sign bit upward.
+                if shift < 64 && (byte & 0x40) != 0 {
+                    result |= UInt64.max << shift
+                }
+                return (Int64(bitPattern: result), consumed)
+            }
+        }
+        throw .truncated
+    }
 }
