@@ -58,4 +58,25 @@ public enum Varint: Sendable {
         // Ran out of bytes with the continuation bit still set.
         throw .truncated
     }
+
+    /// Encode a signed 64-bit integer as SLEB128 (DWARF / WASM signed LEB128).
+    /// Uses sign extension to terminate; the high bit of the final 7-bit chunk
+    /// is the sign bit of the value.
+    public static func encodeSignedLEB128(_ value: Int64) -> [UInt8] {
+        var v = value
+        var out: [UInt8] = []
+        var more = true
+        while more {
+            var byte = UInt8(UInt64(bitPattern: v) & 0x7F)
+            v >>= 7  // arithmetic shift in Swift for SignedInteger
+            let signBitOfByte = (byte & 0x40) != 0
+            if (v == 0 && !signBitOfByte) || (v == -1 && signBitOfByte) {
+                more = false
+            } else {
+                byte |= 0x80  // continuation
+            }
+            out.append(byte)
+        }
+        return out
+    }
 }
