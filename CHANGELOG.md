@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
+First stable release under the bare-swift stability policy (docs/stability.md). The public API is unchanged from 0.1.0.
+
+### Changed
+- `VarintError` is now `@frozen`: no new cases will be added before 2.0, so exhaustive `switch` statements are safe.
+- CI now checks API stability against the latest tag on every pull request.
+
 ## [0.1.0] - 2026-05-05
 
 ### Added
